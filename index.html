@@ -13,7 +13,7 @@
       padding: 12px;
       color: #1e293b;
     }
-    .container { max-width: 960px; margin: auto; }
+    .container { max-width: 980px; margin: auto; }
     .card {
       background: #fff;
       border-radius: 12px;
@@ -140,7 +140,7 @@
 
   <div class="card">
     <div class="meta">
-      <span>Hiển thị 5 ngày gần nhất</span>
+      <span>Hiển thị 5 ngày gần nhất (v5)</span>
       <span id="updatedAt"></span>
     </div>
     <div class="table-wrap" id="tableContainer">
@@ -150,8 +150,8 @@
 </div>
 
 <script>
-  const API_URL = "https://script.google.com/macros/s/AKfycbzMy-VU_VDy2dzJeAcWrOiECh4z9-TjsG4h58PpB5YsCbPJdT2T41VzTJPJZGq-gNnr/exec";
-  const CACHE_KEY = "bang_diem_9b_cache_v3";
+  const API_URL = "https://script.google.com/macros/s/AKfycbxHRQDG1dzjH98Mv1hlXliCR9mjL83n1BokOrzCyFdCyY-kkKpWMkeJzrFrAvzF9wbh2A/exec";
+  const CACHE_KEY = "bang_diem_9b_cache_v5";
 
   const msgEl = document.getElementById("msg");
   const studentSelect = document.getElementById("studentSelect");
@@ -184,7 +184,7 @@
     let html = `<table><thead><tr>
       <th>STT</th><th>HỌ VÀ TÊN</th>
       ${data.dateCols.map(d => `<th>${d.replace(/^NGÀY\s+/i, "")}</th>`).join("")}
-      <th>TB</th><th>HẠNG</th>
+      <th>XẾP THỨ</th><th>ĐIỂM TB</th><th>HẠNG</th>
     </tr></thead><tbody>`;
 
     data.students.forEach(s => {
@@ -192,6 +192,7 @@
         <td>${s.stt}</td>
         <td class="left">${s.name}</td>
         ${data.dateCols.map(d => `<td>${s.scores[d] || ""}</td>`).join("")}
+        <td>${s.latestRank || ""}</td>
         <td class="avg">${s.avg}</td>
         <td class="rank">${s.rank}</td>
       </tr>`;
@@ -202,6 +203,7 @@
         html += `<tr class="summary-row">
           <td colspan="2">${row.label}</td>
           ${data.dateCols.map(d => `<td>${row.scores[d] || ""}</td>`).join("")}
+          <td></td>
           <td></td>
           <td></td>
         </tr>`;
@@ -224,7 +226,7 @@
     }
 
     try {
-      const url = force ? `${API_URL}?refresh=1&t=${Date.now()}` : API_URL;
+      const url = `${API_URL}?t=${Date.now()}${force ? "&refresh=1" : ""}`;
       const res = await fetch(url, { method: "GET", redirect: "follow" });
       const text = await res.text();
       const data = JSON.parse(text);
@@ -246,9 +248,7 @@
     }
   }
 
-  refreshBtn.addEventListener("click", () => {
-    loadData(true);
-  });
+  refreshBtn.addEventListener("click", () => loadData(true));
 
   document.getElementById("scoreForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -278,7 +278,6 @@
         showMsg(result.message, "ok");
         document.getElementById("scoreInput").value = "";
 
-        // Cập nhật ngay điểm vừa lưu vào bảng trên máy (nhanh trên điện thoại)
         const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
         if (saved) {
           const st = saved.students.find(s => s.name === payload.name);
@@ -300,7 +299,7 @@
     }
   });
 
-  loadData(false);
+  loadData(true);
 </script>
 </body>
 </html>
