@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bảng điểm Toán 9B - Trường THCS Vũ Hữu</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: Arial, sans-serif;
+      background: #f1f5f9;
+      margin: 0;
+      padding: 12px;
+      color: #1e293b;
+    }
+    .container { max-width: 960px; margin: auto; }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+      margin-bottom: 14px;
+    }
+    h1 { color: #b91c1c; font-size: 20px; margin: 0 0 4px; text-align: center; }
+    .subtitle { text-align: center; font-size: 13px; color: #475569; margin-bottom: 14px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+    label { font-size: 13px; font-weight: bold; display: block; margin-bottom: 4px; }
+    select, input, button {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      font-size: 14px;
+      background: #fff;
+    }
+    select:disabled { background: #f8fafc; color: #334155; }
+    .btn-row { display: flex; gap: 8px; }
+    .btn-save {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+      flex: 1.4;
+    }
+    .btn-save:hover { background: #1d4ed8; }
+    .btn-refresh {
+      background: #0f766e;
+      color: #fff;
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+      flex: 1;
+    }
+    .btn-refresh:hover { background: #0d9488; }
+    button:disabled { background: #94a3b8 !important; cursor: not-allowed; }
+    .msg {
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-size: 14px;
+      display: none;
+    }
+    .msg.ok { display: block; background: #dcfce7; color: #166534; }
+    .msg.err { display: block; background: #fee2e2; color: #991b1b; }
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #64748b;
+      margin-bottom: 8px;
+    }
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 5px;
+      text-align: center;
+      white-space: nowrap;
+    }
+    th { background: #fef08a; }
+    td.left { text-align: left; }
+    .avg { font-weight: bold; color: #1d4ed8; }
+    .rank { font-weight: bold; color: #b91c1c; }
+    .summary-row td {
+      background: #e2e8f0;
+      font-weight: bold;
+      color: #b91c1c;
+    }
+    .loading { text-align: center; color: #64748b; padding: 18px; font-size: 14px; }
+    @media (max-width: 600px) {
+      .grid { grid-template-columns: 1fr; }
+      h1 { font-size: 18px; }
+      table { font-size: 12px; }
+      th, td { padding: 5px 4px; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <h1>BẢNG ĐIỂM CHẤM ĐỀ HÀNG NGÀY</h1>
+    <div class="subtitle">Trường THCS Vũ Hữu — Giáo viên: Nguyễn Minh Giảng</div>
+
+    <div id="msg" class="msg"></div>
+
+    <form id="scoreForm" class="grid">
+      <div>
+        <label for="studentSelect">Họ và tên</label>
+        <select id="studentSelect" required>
+          <option value="">Đang tải danh sách...</option>
+        </select>
+      </div>
+      <div>
+        <label for="pinInput">Mã PIN cá nhân</label>
+        <input id="pinInput" type="password" inputmode="numeric" placeholder="Nhập mã PIN" required>
+      </div>
+      <div>
+        <label for="dateSelect">Ngày kiểm tra (đang mở)</label>
+        <select id="dateSelect" required disabled>
+          <option value="">Đang tải...</option>
+        </select>
+      </div>
+      <div>
+        <label for="scoreInput">Điểm (0 - 10)</label>
+        <input id="scoreInput" type="text" inputmode="decimal" placeholder="Ví dụ: 9,5" required>
+      </div>
+      <div class="btn-row">
+        <button id="submitBtn" class="btn-save" type="submit">Lưu điểm</button>
+        <button id="refreshBtn" class="btn-refresh" type="button">Làm mới</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="meta">
+      <span>Hiển thị 5 ngày gần nhất</span>
+      <span id="updatedAt"></span>
+    </div>
+    <div class="table-wrap" id="tableContainer">
+      <div class="loading">Đang tải bảng điểm...</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const API_URL = "https://script.google.com/macros/s/AKfycbzMy-VU_VDy2dzJeAcWrOiECh4z9-TjsG4h58PpB5YsCbPJdT2T41VzTJPJZGq-gNnr/exec";
+  const CACHE_KEY = "bang_diem_9b_cache_v3";
+
+  const msgEl = document.getElementById("msg");
+  const studentSelect = document.getElementById("studentSelect");
+  const dateSelect = document.getElementById("dateSelect");
+  const tableContainer = document.getElementById("tableContainer");
+  const submitBtn = document.getElementById("submitBtn");
+  const refreshBtn = document.getElementById("refreshBtn");
+  const updatedAtEl = document.getElementById("updatedAt");
+
+  function showMsg(text, type) {
+    msgEl.textContent = text;
+    msgEl.className = "msg " + type;
+  }
+
+  function renderData(data) {
+    const oldStudent = studentSelect.value;
+
+    studentSelect.innerHTML = `<option value="">-- Chọn họ và tên --</option>` +
+      data.students.map(s => `<option value="${s.name}">${s.stt}. ${s.name}</option>`).join("");
+    if (oldStudent) studentSelect.value = oldStudent;
+
+    const latest = data.latestDate || (data.dateCols.length ? data.dateCols[data.dateCols.length - 1] : "");
+    dateSelect.innerHTML = `<option value="${latest}" selected>${latest}</option>`;
+    dateSelect.disabled = true;
+
+    if (data.updatedAt) {
+      updatedAtEl.textContent = "Cập nhật: " + data.updatedAt;
+    }
+
+    let html = `<table><thead><tr>
+      <th>STT</th><th>HỌ VÀ TÊN</th>
+      ${data.dateCols.map(d => `<th>${d.replace(/^NGÀY\s+/i, "")}</th>`).join("")}
+      <th>TB</th><th>HẠNG</th>
+    </tr></thead><tbody>`;
+
+    data.students.forEach(s => {
+      html += `<tr>
+        <td>${s.stt}</td>
+        <td class="left">${s.name}</td>
+        ${data.dateCols.map(d => `<td>${s.scores[d] || ""}</td>`).join("")}
+        <td class="avg">${s.avg}</td>
+        <td class="rank">${s.rank}</td>
+      </tr>`;
+    });
+
+    if (data.summaryRows && data.summaryRows.length > 0) {
+      data.summaryRows.forEach(row => {
+        html += `<tr class="summary-row">
+          <td colspan="2">${row.label}</td>
+          ${data.dateCols.map(d => `<td>${row.scores[d] || ""}</td>`).join("")}
+          <td></td>
+          <td></td>
+        </tr>`;
+      });
+    }
+
+    html += `</tbody></table>`;
+    tableContainer.innerHTML = html;
+  }
+
+  async function loadData(force = false) {
+    const saved = localStorage.getItem(CACHE_KEY);
+    if (saved && !force) {
+      try { renderData(JSON.parse(saved)); } catch (e) {}
+    }
+
+    if (force) {
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = "Đang tải...";
+    }
+
+    try {
+      const url = force ? `${API_URL}?refresh=1&t=${Date.now()}` : API_URL;
+      const res = await fetch(url, { method: "GET", redirect: "follow" });
+      const text = await res.text();
+      const data = JSON.parse(text);
+      if (!data.ok) throw new Error(data.message || "Không đọc được dữ liệu");
+
+      localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+      renderData(data);
+      if (force) showMsg("Đã làm mới bảng điểm!", "ok");
+    } catch (err) {
+      if (!saved || force) {
+        if (force) showMsg("Không làm mới được: " + err.message, "err");
+        else tableContainer.innerHTML = `<div class="loading">Lỗi tải dữ liệu: ${err.message}</div>`;
+      }
+    } finally {
+      if (force) {
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = "Làm mới";
+      }
+    }
+  }
+
+  refreshBtn.addEventListener("click", () => {
+    loadData(true);
+  });
+
+  document.getElementById("scoreForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    submitBtn.disabled = true;
+    refreshBtn.disabled = true;
+    submitBtn.textContent = "Đang lưu...";
+    msgEl.className = "msg";
+
+    try {
+      const payload = {
+        name: studentSelect.value,
+        pin: document.getElementById("pinInput").value.trim(),
+        dateLabel: dateSelect.value,
+        score: document.getElementById("scoreInput").value.trim()
+      };
+
+      const res = await fetch(API_URL, {
+        method: "POST",
+        redirect: "follow",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      const text = await res.text();
+      const result = JSON.parse(text);
+
+      if (result.ok) {
+        showMsg(result.message, "ok");
+        document.getElementById("scoreInput").value = "";
+
+        // Cập nhật ngay điểm vừa lưu vào bảng trên máy (nhanh trên điện thoại)
+        const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+        if (saved) {
+          const st = saved.students.find(s => s.name === payload.name);
+          if (st) {
+            st.scores[payload.dateLabel] = payload.score.replace(",", ".");
+            localStorage.setItem(CACHE_KEY, JSON.stringify(saved));
+            renderData(saved);
+          }
+        }
+      } else {
+        showMsg(result.message, "err");
+      }
+    } catch (err) {
+      showMsg("Không kết nối được máy chủ. Vui lòng thử lại!", "err");
+    } finally {
+      submitBtn.disabled = false;
+      refreshBtn.disabled = false;
+      submitBtn.textContent = "Lưu điểm";
+    }
+  });
+
+  loadData(false);
+</script>
+</body>
+</html>
